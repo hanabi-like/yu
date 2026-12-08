@@ -1,5 +1,0 @@
-#!/bin/sh
-docker exec -it \
-  -e OPENAI_API_KEY \
-  -e PYTHONPATH=/workspace/projects/yu/src \
-  python-dev-py315 python -B -m yu

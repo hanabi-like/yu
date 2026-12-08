@@ -1,12 +1,14 @@
+import os
 import sys
 
 from .memory_assessment import suggest_memory_actions
+from .memory_retrieval import retrieve_memories
 from .openai_client import request_text
 
 
 ANSWER_INSTRUCTIONS = (
-    "根据 user_input 回复用户，按需使用 active_memory 中的当前会话记忆。"
-    "用户询问先前约定而记忆中没有记录时，如实说明。只输出回复正文。"
+    "根据 user_input 回复用户，按需使用 active_memory 中本轮检索到的相关记忆。"
+    "用户询问先前约定而检索结果缺少所问信息时，说明本轮未找到该信息。只输出回复正文。"
 )
 
 
@@ -16,6 +18,9 @@ def main() -> None:
         import readline
 
         readline.set_auto_history(False)
+    model_dir = os.getenv("YU_MODEL_DIR")
+    if not model_dir:
+        raise SystemExit("请设置 YU_MODEL_DIR，指向容器内的向量模型目录。")
     active_memory: dict[str, str] = {}
 
     while True:
@@ -46,7 +51,13 @@ def main() -> None:
                 continue
 
             try:
-                answer = request_text(user_input, active_memory, instructions=ANSWER_INSTRUCTIONS)
+                relevant_memory = retrieve_memories(user_input, active_memory, model_dir=model_dir)
+            except (OSError, ValueError, RuntimeError) as error:
+                print(f"记忆检索失败：{error}", file=sys.stderr)
+                continue
+
+            try:
+                answer = request_text(user_input, relevant_memory, instructions=ANSWER_INSTRUCTIONS)
             except RuntimeError as error:
                 print(f"回答失败：{error}", file=sys.stderr)
                 continue
