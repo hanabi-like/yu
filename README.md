@@ -2,23 +2,34 @@
 
 ## Introduction
 
-LLM session memory metabolism CLI
+session memory middleware for LLM agents.
 
 ## Architecture
 
 ```mermaid
 sequenceDiagram
-    actor user
+    actor User
+    participant Agent
     participant yu
+    participant API as LLM Inference API
     participant RAG
-    participant model
-    user->>yu: req (original input)
-    yu->>model: req (assess all active memories + original input)
-    model-->>yu: resp (suggested memory action)
-    note over yu: record, update, forget
-    yu->>RAG: search updated key-value pairs using original input
-    RAG-->>yu: relevant active memories
-    yu->>model: req (retrieved memories + original input)
-    model-->>yu: resp (answer)
-    yu-->>user: resp (answer)
+    participant Model as Model Inference Backend
+    User->>Agent: Message
+    Agent->>yu: Original request
+    yu->>API: Current user input + all active session memories
+    API-->>yu: Record, update or forget
+    yu->>yu: Apply memory actions
+    yu->>RAG: Current user input + updated active memories
+    RAG-->>yu: Relevant memories
+    loop Until the model returns a final answer
+        yu->>yu: Replace processed history with this turn's retrieved memories
+        yu->>Model: Current input + retrieved memories + any tool calls and results
+        Model-->>yu: Final answer or tool calls
+        yu-->>Agent: Stream response
+        opt Model requests tools
+            Agent->>Agent: Execute tools
+            Agent->>yu: Updated request with tool calls and results
+        end
+    end
+    Agent-->>User: Answer
 ```
